@@ -3,8 +3,8 @@ const googlePlacesService = require('../services/googlePlacesService');
 
 exports.getNearbyRestaurants = async (req, res, next) => {
     try {
-        const { lat, lng, radius = 100, onlyWithPosts = 'true' } = req.query; // radius in km
-        console.log(`[getNearbyRestaurants] query: lat=${lat}, lng=${lng}, radius=${radius}, onlyWithPosts=${onlyWithPosts}`);
+        const { lat, lng, radius = 100, onlyWithPosts = 'true', search } = req.query; // radius in km
+        console.log(`[getNearbyRestaurants] query: lat=${lat}, lng=${lng}, radius=${radius}, onlyWithPosts=${onlyWithPosts}, search=${search}`);
 
         const restaurants = await prisma.restaurant.findMany({
             include: {
@@ -17,6 +17,17 @@ exports.getNearbyRestaurants = async (req, res, next) => {
         console.log(`[getNearbyRestaurants] total restaurants in DB: ${restaurants.length}`);
 
         let filteredRestaurants = restaurants;
+
+        // Filter by search term if provided
+        if (search && search.trim()) {
+            const searchLower = search.toLowerCase().trim();
+            filteredRestaurants = filteredRestaurants.filter(r =>
+                r.name.toLowerCase().includes(searchLower) ||
+                (r.address && r.address.toLowerCase().includes(searchLower)) ||
+                (r.locationName && r.locationName.toLowerCase().includes(searchLower))
+            );
+            console.log(`[getNearbyRestaurants] after search filter: ${filteredRestaurants.length} restaurants`);
+        }
 
         // Filter by post existence if requested
         if (onlyWithPosts === 'true') {
