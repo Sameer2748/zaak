@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String           @id @default(uuid())
+  email           String           @unique // PRIMARY: Email-based login
+  phoneNumber     String?          @map("phone_number") // OPTIONAL: Can be added in profile
+  name            String?
+  profileImageUrl String?          @map("profile_image_url")
+  badge           String           @default("Food Explorer")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  posts           Post[]
+  preferences     UserPreference[]
+  favoritePosts   FavoritePost[]
+  favoriteRestaurants FavoriteRestaurant[]
+  comments        Comment[]
+  contacts        String[]         @default([]) @map("contacts")
+
+  @@map("users")
+}
+
+model UserPreference {
+  id              String   @id @default(uuid())
+  userId          String   @map("user_id")
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foodPreferences String[] @map("food_preferences")
+  restaurantTypes String[] @map("restaurant_types")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("user_preferences")
+}
+
+model Restaurant {
+  id            String   @id @default(uuid())
+  name          String
+  locationName  String?  @map("location_name")
+  address       String?
+  latitude      Decimal? @db.Decimal(10, 8)
+  longitude     Decimal? @db.Decimal(11, 8)
+  googlePlaceId String?   @unique @map("google_place_id")
+  photoUrl      String?   @map("photo_url")
+  googleIcon    String?   @map("google_icon")
+  rating        Decimal?  @db.Decimal(2, 1)
+  userRatingsTotal Int?    @map("user_ratings_total")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  posts         Post[]
+  favoritedBy   FavoriteRestaurant[]
+
+  @@map("restaurants")
+}
+
+model Post {
+  id           String     @id @default(uuid())
+  dishName     String?    @map("dish_name")
+  imageUrl     String     @map("image_url")
+  rating       Int?
+  review       String?
+  tags         String[]
+  category     String?
+  userId       String     @map("user_id")
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurantId String     @map("restaurant_id")
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  favoritedBy  FavoritePost[]
+  comments     Comment[]
+
+  @@map("posts")
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    String   @map("post_id")
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("comments")
+}
+
+model FavoritePost {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    String   @map("post_id")
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, postId])
+  @@map("favorite_posts")
+}
+
+model FavoriteRestaurant {
+  id           String     @id @default(uuid())
+  userId       String     @map("user_id")
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurantId String     @map("restaurant_id")
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@unique([userId, restaurantId])
+  @@map("favorite_restaurants")
+}
