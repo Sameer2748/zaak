@@ -106,6 +106,57 @@ exports.verifyEmailOtp = async (req, res, next) => {
         // Normalize email
         email = email.trim().toLowerCase();
 
+        // HARDCODED TEST ACCOUNT FOR APP STORE / PLAY STORE VERIFICATION
+        const testAccounts = {
+            'zaak-test@gmail.com': 'zaak-test',
+            'test-zaak@gmail.com': '000000'
+        };
+
+        const isTestAccount = testAccounts.hasOwnProperty(email);
+
+        if (isTestAccount) {
+            console.log(`[AUTH] Test account login attempt for ${email}`);
+
+            // For test account, OTP field is used as password
+            if (otp !== testAccounts[email]) {
+                console.log(`[AUTH] Test account password verification failed`);
+                return res.status(401).json({ message: 'Invalid credentials' });
+            }
+
+            console.log(`[AUTH] Test account authenticated successfully`);
+
+            // Find or create test user
+            let user = await prisma.user.findUnique({
+                where: { email }
+            });
+
+            if (!user) {
+                user = await prisma.user.create({
+                    data: {
+                        email,
+                        name: 'Zaak Test User',
+                        phoneNumber: null
+                    }
+                });
+                console.log(`[AUTH] Created new test user account`);
+            }
+
+            // Generate JWT for test user
+            const token = jwt.sign(
+                { id: user.id, email: user.email },
+                process.env.JWT_SECRET || 'zaak_secret_key_123_change_me',
+                { expiresIn: process.env.JWT_EXPIRY || '7d' }
+            );
+
+            return res.status(200).json({
+                success: true,
+                token,
+                user,
+                isNewUser: false
+            });
+        }
+
+        // NORMAL OTP FLOW FOR ALL OTHER USERS
         const storedData = otpStore.get(email);
 
         console.log(`[AUTH] Verifying OTP for ${email}`);
